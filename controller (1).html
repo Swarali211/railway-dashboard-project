@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>TrainControl / Rescheduling System — Khandesh Region</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#050810;--panel:#0c1120;--panel2:#101828;--border:#1e2d45;--border2:#243450;
+  --t1:#e2e8f0;--t2:#94a8c8;--t3:#4a6080;
+  --blue:#4f8ef7;--blue2:#2563eb;--grn:#22c55e;--red:#f43f5e;--ylw:#f59e0b;--prp:#a78bfa;--org:#fb923c;--cyan:#22d3ee;
+  --mono:'DM Mono',monospace;--sans:'Familjen Grotesk',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--t1);font-family:var(--sans);
+  background-image:radial-gradient(ellipse 60% 40% at 20% 0%,rgba(79,142,247,.07) 0%,transparent 60%),
+    radial-gradient(ellipse 40% 30% at 80% 100%,rgba(34,211,238,.05) 0%,transparent 60%);}
+/* NAV */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:.9rem 2rem;
+  background:rgba(5,8,16,.9);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:100;}
+.logo{display:flex;align-items:center;gap:.8rem}
+.logo-icon{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,var(--blue),var(--cyan));
+  display:flex;align-items:center;justify-content:center;font-size:1rem;}
+.logo-text{font-size:.95rem;font-weight:700}
+.logo-text span{color:var(--t3);font-weight:400}
+.logo-sub{font-size:.7rem;color:var(--t3);font-family:var(--mono);margin-top:1px;letter-spacing:.4px}
+.nav-right{display:flex;align-items:center;gap:.75rem}
+.live-badge{display:flex;align-items:center;gap:.35rem;background:rgba(34,197,94,.1);
+  border:1px solid rgba(34,197,94,.25);border-radius:20px;padding:.22rem .7rem;
+  font-size:.72rem;font-weight:700;color:var(--grn);letter-spacing:.5px;}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--grn);animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+.time-chip{font-family:var(--mono);font-size:.78rem;color:var(--t2);background:var(--panel);
+  border:1px solid var(--border);padding:.28rem .75rem;border-radius:6px;}
+/* LAYOUT */
+.layout{display:grid;grid-template-columns:340px 1fr;min-height:calc(100vh - 55px)}
+/* SIDEBAR */
+.sidebar{background:var(--panel);border-right:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column}
+.sb-section{padding:1.1rem 1.3rem;border-bottom:1px solid var(--border)}
+.sec-lbl{font-size:.67rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--t3);margin-bottom:.9rem}
+/* Station legend */
+.st-row{display:flex;align-items:center;gap:.55rem;padding:.38rem 0;font-size:.78rem;color:var(--t2)}
+.st-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.st-code{font-family:var(--mono);font-size:.76rem;font-weight:500;color:var(--blue);min-width:36px}
+/* Train cards */
+.tc{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:.9rem;
+  margin-bottom:.55rem;cursor:pointer;transition:border-color .15s,background .15s;position:relative;overflow:hidden}
+.tc:hover{border-color:var(--blue);background:rgba(79,142,247,.05)}
+.tc::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
+  background:var(--pc,var(--t3));border-radius:3px 0 0 3px}
+.tc.selected{border-color:var(--blue);background:rgba(79,142,247,.07)}
+.tc-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.3rem}
+.tc-id{font-family:var(--mono);font-size:.82rem;font-weight:500;color:var(--blue)}
+.tc-name{font-size:.76rem;font-weight:600;color:var(--t1);margin-bottom:.2rem}
+.tc-route{font-size:.71rem;color:var(--t3);margin-bottom:.45rem}
+.tc-route b{color:var(--t2)}
+.tc-meta{display:flex;gap:.6rem;font-family:var(--mono);font-size:.68rem;color:var(--t3);margin-bottom:.4rem}
+.tc-times{display:flex;gap:.75rem;font-family:var(--mono);font-size:.72rem;color:var(--t2)}
+.tc-times span{color:var(--t3);font-size:.62rem}
+.delay-row{display:flex;align-items:center;gap:.5rem;margin-top:.6rem;padding-top:.6rem;border-top:1px solid var(--border)}
+.delay-row label{font-size:.7rem;color:var(--t3);flex:1}
+.delay-inp{width:72px;padding:.28rem .45rem;background:var(--bg);border:1px solid var(--border2);
+  border-radius:6px;color:var(--t1);font-family:var(--mono);font-size:.8rem;text-align:center;outline:none;transition:border-color .15s}
+.delay-inp:focus{border-color:var(--blue)}
+/* OR formula */
+.or-box{font-family:var(--mono);font-size:.75rem;background:rgba(79,142,247,.06);
+  border:1px solid rgba(79,142,247,.15);border-radius:8px;padding:.7rem;color:var(--blue);line-height:1.8}
+.csp-list{font-size:.76rem;color:var(--t3);line-height:1.95}
+.csp-list b{color:var(--t2)}
+/* Scenario buttons */
+.scenario-btn{width:100%;padding:.45rem;border-radius:7px;border:1px solid var(--border2);
+  background:var(--panel2);color:var(--t2);font-size:.76rem;font-family:var(--sans);cursor:pointer;
+  margin-bottom:.4rem;text-align:left;transition:all .15s}
+.scenario-btn:hover{border-color:var(--blue);color:var(--t1);background:rgba(79,142,247,.07)}
+.scenario-btn .sc-label{font-weight:600;color:var(--t1)}
+.scenario-btn .sc-desc{color:var(--t3);font-size:.7rem;margin-top:.1rem}
+/* MAIN */
+.main{display:flex;flex-direction:column;overflow:hidden}
+/* Status */
+.status-bar{display:flex;gap:.75rem;padding:.85rem 1.3rem;border-bottom:1px solid var(--border);
+  background:rgba(12,17,32,.5);flex-wrap:wrap}
+.stat-chip{display:flex;align-items:center;gap:.45rem;background:var(--panel);
+  border:1px solid var(--border);border-radius:8px;padding:.38rem .85rem}
+.stat-chip .sv{font-size:1rem;font-weight:700;font-family:var(--mono)}
+.stat-chip .sl{font-size:.67rem;color:var(--t3);letter-spacing:.5px}
+/* Action bar */
+.action-bar{display:flex;align-items:center;gap:.65rem;padding:.75rem 1.3rem;
+  border-bottom:1px solid var(--border);background:rgba(12,17,32,.3);flex-wrap:wrap}
+.btn{padding:.45rem 1.1rem;border-radius:8px;border:none;font-family:var(--sans);font-size:.83rem;
+  font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:.35rem;transition:all .15s}
+.btn-primary{background:linear-gradient(135deg,var(--blue2),var(--blue));color:#fff;
+  box-shadow:0 4px 16px rgba(79,142,247,.3)}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(79,142,247,.4)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn-ghost{background:var(--panel);border:1px solid var(--border);color:var(--t2)}
+.btn-ghost:hover{border-color:var(--blue);color:var(--t1)}
+.btn-warn{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);color:var(--red)}
+.btn-warn:hover{background:rgba(239,68,68,.18)}
+.run-st{font-size:.78rem;color:var(--t3);font-family:var(--mono);padding:.28rem .75rem;
+  background:var(--panel);border:1px solid var(--border);border-radius:6px}
+.sep{flex:1}
+/* Content */
+.content{flex:1;overflow-y:auto;padding:1.3rem;display:flex;flex-direction:column;gap:1.3rem}
+/* Metric cards */
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.7rem}
+.mcard{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:.9rem 1.1rem}
+.mcard-lbl{font-size:.67rem;color:var(--t3);letter-spacing:1px;text-transform:uppercase;margin-bottom:.35rem}
+.mcard-val{font-size:1.75rem;font-weight:700;font-family:var(--mono);line-height:1}
+.mcard-sub{font-size:.7rem;color:var(--t3);margin-top:.25rem}
+/* Tables */
+.ts-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem}
+.ts-title{font-size:.95rem;font-weight:700}
+.ts-sub{font-size:.75rem;color:var(--t3);margin-top:.1rem}
+.tabs{display:flex;gap:.35rem}
+.tab{padding:.28rem .8rem;border-radius:6px;font-size:.76rem;font-weight:600;cursor:pointer;
+  border:1px solid var(--border);color:var(--t3);background:var(--panel);transition:all .15s}
+.tab.active{background:rgba(79,142,247,.12);border-color:var(--blue);color:var(--blue)}
+.tab-panel{display:none}.tab-panel.active{display:block}
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:.8rem}
+thead tr{background:var(--panel2);border-bottom:1px solid var(--border)}
+th{padding:.6rem .9rem;text-align:left;font-family:var(--mono);font-size:.65rem;
+  letter-spacing:1px;text-transform:uppercase;color:var(--t3);font-weight:500}
+td{padding:.6rem .9rem;border-bottom:1px solid rgba(30,45,69,.5);color:var(--t1)}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:rgba(79,142,247,.04)}
+.td-mono{font-family:var(--mono)}
+.td-badge{display:inline-flex;align-items:center;font-size:.68rem;font-weight:700;
+  padding:.12rem .5rem;border-radius:4px;letter-spacing:.3px}
+.badge-p1{background:rgba(244,63,94,.12);color:var(--red)}
+.badge-p2{background:rgba(251,146,60,.12);color:var(--org)}
+.badge-p3{background:rgba(167,139,250,.12);color:var(--prp)}
+.badge-ok{background:rgba(34,197,94,.12);color:var(--grn)}
+.badge-tc{background:rgba(244,63,94,.12);color:var(--red)}
+.badge-pu{background:rgba(245,158,11,.12);color:var(--ylw)}
+.delay-cell{color:var(--red);font-family:var(--mono);font-weight:600}
+.delay-zero{color:var(--t3);font-family:var(--mono)}
+.delay-added{color:var(--ylw);font-family:var(--mono);font-weight:600}
+/* Charts */
+.chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:1rem}
+.chart-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:1rem;overflow:hidden}
+.chart-card h4{font-size:.78rem;font-weight:700;color:var(--t3);letter-spacing:.5px;text-transform:uppercase;margin-bottom:.75rem}
+.chart-card img{width:100%;border-radius:8px;display:block}
+.chart-full{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:1rem;overflow:hidden}
+.chart-full h4{font-size:.78rem;font-weight:700;color:var(--t3);letter-spacing:.5px;text-transform:uppercase;margin-bottom:.75rem}
+.chart-full img{width:100%;border-radius:8px;display:block}
+/* API Panel */
+.api-panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.api-head{display:flex;align-items:center;justify-content:space-between;
+  padding:.9rem 1.2rem;background:var(--panel2);border-bottom:1px solid var(--border)}
+.api-head-title{font-size:.85rem;font-weight:700}
+.status-row{display:flex;align-items:center;gap:.5rem;font-size:.78rem}
+#sdot{width:8px;height:8px;border-radius:50%;background:var(--t3)}
+#sdot.ok{background:var(--grn)}#sdot.err{background:var(--red)}
+.api-body{padding:1.2rem}
+.input-group{display:flex;flex-direction:column;gap:.35rem}
+.input-group label{font-size:.72rem;color:var(--t3);letter-spacing:.5px}
+.inp{padding:.42rem .7rem;background:var(--bg);border:1px solid var(--border2);
+  border-radius:7px;color:var(--t1);font-family:var(--mono);font-size:.82rem;outline:none;
+  transition:border-color .15s;width:100%}
+.inp:focus{border-color:var(--blue)}
+.api-out{background:var(--bg);border:1px solid var(--border);border-radius:8px;
+  padding:1rem;font-family:var(--mono);font-size:.75rem;color:var(--t2);
+  white-space:pre-wrap;max-height:220px;overflow-y:auto;display:none}
+.api-out.show{display:block}
+.live-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.6rem;margin-top:.8rem}
+.howto{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:1rem;margin-top:1rem}
+.howto-title{font-size:.8rem;font-weight:700;color:var(--t2);margin-bottom:.75rem}
+.howto-step{display:flex;gap:.75rem;align-items:flex-start;margin-bottom:.5rem}
+.hn{font-family:var(--mono);font-size:.7rem;font-weight:700;color:var(--blue);
+  background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.2);
+  padding:.1rem .4rem;border-radius:4px;flex-shrink:0}
+.ht{font-size:.78rem;color:var(--t3);line-height:1.5}
+.ht code{background:rgba(255,255,255,.06);padding:.05rem .35rem;border-radius:3px;color:var(--t2);font-family:var(--mono)}
+/* Log */
+.log-wrap{background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:1rem 1.1rem;max-height:180px;overflow-y:auto}
+.log-item{display:flex;align-items:flex-start;gap:.55rem;padding:.35rem 0;
+  border-bottom:1px solid rgba(30,45,69,.4);font-size:.78rem;font-family:var(--mono);color:var(--t2)}
+.log-item:last-child{border-bottom:none}
+.log-dot{width:6px;height:6px;border-radius:50%;background:var(--grn);margin-top:.3rem;flex-shrink:0}
+.log-dot.warn{background:var(--ylw)}
+/* Colors */
+.c-b{color:var(--blue)}.c-g{color:var(--grn)}.c-r{color:var(--red)}
+.c-y{color:var(--ylw)}.c-p{color:var(--prp)}.c-c{color:var(--cyan)}
+/* Spinner */
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.2);
+  border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+/* Toast */
+.toast{position:fixed;bottom:1.3rem;right:1.3rem;z-index:999;
+  background:var(--panel2);border:1px solid var(--border2);border-radius:10px;
+  padding:.75rem 1.1rem;display:flex;align-items:center;gap:.55rem;
+  font-size:.83rem;box-shadow:0 8px 32px rgba(0,0,0,.5);
+  transform:translateY(16px);opacity:0;transition:all .3s;pointer-events:none}
+.toast.show{transform:translateY(0);opacity:1}
+/* Section divider */
+.sec-divider{font-size:.72rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--t3);padding:.5rem 0;border-bottom:1px solid var(--border);margin-bottom:.9rem;
+  display:flex;align-items:center;gap:.6rem}
+.sec-divider::after{content:'';flex:1;height:1px;background:var(--border)}
+/* Conflict badge */
+.conflict-row{background:rgba(244,63,94,.06);border:1px solid rgba(244,63,94,.18);border-radius:8px;
+  padding:.7rem .9rem;margin-bottom:.55rem;font-size:.78rem}
+.conflict-row .cr-t{font-weight:700;color:var(--red);margin-bottom:.25rem}
+.conflict-row .cr-d{color:var(--t3)}
+/* Demo tooltip */
+.demo-tip{background:rgba(34,211,238,.06);border:1px solid rgba(34,211,238,.18);border-radius:8px;
+  padding:.7rem .9rem;font-size:.76rem;color:var(--cyan);line-height:1.6;margin-bottom:.8rem}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}.sidebar{max-height:420px}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">🚆</div>
+    <div>
+      <div class="logo-text">TrainControl <span>/ Rescheduling System</span></div>
+      <div class="logo-sub">KHANDESH REGION · BHUSAWAL DIVISION · CENTRAL RAILWAY</div>
+    </div>
+  </div>
+  <div class="nav-right">
+    <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+    <div class="time-chip" id="clock">--:--:--</div>
+  </div>
+</div>
+
+<div class="layout">
+
+<!-- ══ SIDEBAR ══ -->
+<div class="sidebar">
+
+  <!-- Station Legend -->
+  <div class="sb-section">
+    <div class="sec-lbl">Khandesh Stations</div>
+    <div class="st-row"><div class="st-dot" style="background:var(--blue)"></div><div class="st-code">BSL</div><div>Bhusawal Jn — 4 platforms</div></div>
+    <div class="st-row"><div class="st-dot" style="background:var(--cyan)"></div><div class="st-code">JL</div><div>Jalgaon Jn — 3 platforms</div></div>
+    <div class="st-row"><div class="st-dot" style="background:var(--prp)"></div><div class="st-code">CSN</div><div>Chalisgaon — 2 platforms</div></div>
+    <div class="st-row"><div class="st-dot" style="background:var(--org)"></div><div class="st-code">MMR</div><div>Manmad Jn — 3 platforms</div></div>
+    <div class="st-row"><div class="st-dot" style="background:var(--ylw)"></div><div class="st-code">PAC</div><div>Pachora — 2 platforms</div></div>
+    <div style="margin-top:.75rem;padding-top:.75rem;border-top:1px solid var(--border)">
+      <div class="csp-list">
+        <div>📍 BSL→JL <b style="color:var(--blue)">35 km</b></div>
+        <div>📍 JL→CSN <b style="color:var(--blue)">58 km</b></div>
+        <div>📍 CSN→MMR <b style="color:var(--blue)">72 km</b></div>
+        <div>📍 MMR→PAC <b style="color:var(--blue)">48 km</b></div>
+        <div>📍 PAC→BSL <b style="color:var(--blue)">28 km</b></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Train Fleet -->
+  <div class="sb-section">
+    <div class="sec-lbl">Train Fleet — Set Delays</div>
+    <div id="train-cards">
+
+    <div class="tc" style="--pc:var(--prp)" id="tc-T101" onclick="hlTrain('T101')">
+      <div class="tc-head"><div class="tc-id">T101</div><span class="td-badge badge-p3">P3·Low</span></div>
+      <div class="tc-name">11093 Mahanagari Express</div>
+      <div class="tc-route"><b>BSL</b> → <b>JL</b> · LHB · 22C · PF-1</div>
+      <div class="tc-times"><div><span>ARR</span> 0</div><div><span>DEP</span> 10</div><div><span>BASE</span> 0 min</div></div>
+      <div class="delay-row"><label>Override delay (min)</label>
+        <input class="delay-inp" type="number" min="0" max="120" value="0" id="inp-T101" oninput="setDelay('T101',this.value)"/></div>
+    </div>
+
+    <div class="tc" style="--pc:var(--red)" id="tc-T102" onclick="hlTrain('T102')">
+      <div class="tc-head"><div class="tc-id">T102</div><span class="td-badge badge-p1">P1·High</span></div>
+      <div class="tc-name">12137 Punjab Mail</div>
+      <div class="tc-route"><b>MMR</b> → <b>BSL</b> · LHB · 20C · PF-2</div>
+      <div class="tc-times"><div><span>ARR</span> 10</div><div><span>DEP</span> 20</div><div><span>BASE</span> 5 min</div></div>
+      <div class="delay-row"><label>Override delay (min)</label>
+        <input class="delay-inp" type="number" min="0" max="120" value="5" id="inp-T102" oninput="setDelay('T102',this.value)"/></div>
+    </div>
+
+    <div class="tc" style="--pc:var(--org)" id="tc-T103" onclick="hlTrain('T103')">
+      <div class="tc-head"><div class="tc-id">T103</div><span class="td-badge badge-p2">P2·Med</span></div>
+      <div class="tc-name">17617 Tapovan Express</div>
+      <div class="tc-route"><b>JL</b> → <b>MMR</b> · ICF · 18C · PF-1</div>
+      <div class="tc-times"><div><span>ARR</span> 15</div><div><span>DEP</span> 25</div><div><span>BASE</span> 0 min</div></div>
+      <div class="delay-row"><label>Override delay (min)</label>
+        <input class="delay-inp" type="number" min="0" max="120" value="0" id="inp-T103" oninput="setDelay('T103',this.value)"/></div>
+    </div>
+
+    <div class="tc" style="--pc:var(--prp)" id="tc-T104" onclick="hlTrain('T104')">
+      <div class="tc-head"><div class="tc-id">T104</div><span class="td-badge badge-p3">P3·Low</span></div>
+      <div class="tc-name">22943 Pune–BSL Express</div>
+      <div class="tc-route"><b>CSN</b> → <b>BSL</b> · LHB · 16C · PF-2</div>
+      <div class="tc-times"><div><span>ARR</span> 20</div><div><span>DEP</span> 30</div><div><span>BASE</span> 10 min</div></div>
+      <div class="delay-row"><label>Override delay (min)</label>
+        <input class="delay-inp" type="number" min="0" max="120" value="10" id="inp-T104" oninput="setDelay('T104',this.value)"/></div>
+    </div>
+
+    <div class="tc" style="--pc:var(--org)" id="tc-T105" onclick="hlTrain('T105')">
+      <div class="tc-head"><div class="tc-id">T105</div><span class="td-badge badge-p2">P2·Med</span></div>
+      <div class="tc-name">51015 BSL–NGP Passenger</div>
+      <div class="tc-route"><b>BSL</b> → <b>PAC</b> · ICF · 12C · PF-1</div>
+      <div class="tc-times"><div><span>ARR</span> 25</div><div><span>DEP</span> 35</div><div><span>BASE</span> 0 min</div></div>
+      <div class="delay-row"><label>Override delay (min)</label>
+        <input class="delay-inp" type="number" min="0" max="120" value="0" id="inp-T105" oninput="setDelay('T105',this.value)"/></div>
+    </div>
+
+    <div class="tc" style="--pc:var(--red)" id="tc-T106" onclick="hlTrain('T106')">
+      <div class="tc-head"><div class="tc-id">T106</div><span class="td-badge badge-p1">P1·High</span></div>
+      <div class="tc-name">12109 Panchavati Express</div>
+      <div class="tc-route"><b>MMR</b> → <b>BSL</b> · ICF · 18C · PF-1</div>
+      <div class="tc-times"><div><span>ARR</span> 5</div><div><span>DEP</span> 15</div><div><span>BASE</span> 8 min</div></div>
+      <div class="delay-row"><label>Override delay (min)</label>
+        <input class="delay-inp" type="number" min="0" max="120" value="8" id="inp-T106" oninput="setDelay('T106',this.value)"/></div>
+    </div>
+
+    <div class="tc" style="--pc:var(--org)" id="tc-T107" onclick="hlTrain('T107')">
+      <div class="tc-head"><div class="tc-id">T107</div><span class="td-badge badge-p2">P2·Med</span></div>
+      <div class="tc-name">01411 BSL–Dhule MEMU</div>
+      <div class="tc-route"><b>BSL</b> → <b>CSN</b> · MEMU · 8C · PF-2</div>
+      <div class="tc-times"><div><span>ARR</span> 30</div><div><span>DEP</span> 40</div><div><span>BASE</span> 0 min</div></div>
+      <div class="delay-row"><label>Override delay (min)</label>
+        <input class="delay-inp" type="number" min="0" max="120" value="0" id="inp-T107" oninput="setDelay('T107',this.value)"/></div>
+    </div>
+
+    <div class="tc" style="--pc:var(--prp)" id="tc-T108" onclick="hlTrain('T108')">
+      <div class="tc-head"><div class="tc-id">T108</div><span class="td-badge badge-p3">P3·Low</span></div>
+      <div class="tc-name">12533 Pushpak Express</div>
+      <div class="tc-route"><b>JL</b> → <b>MMR</b> · LHB · 22C · PF-3</div>
+      <div class="tc-times"><div><span>ARR</span> 40</div><div><span>DEP</span> 50</div><div><span>BASE</span> 3 min</div></div>
+      <div class="delay-row"><label>Override delay (min)</label>
+        <input class="delay-inp" type="number" min="0" max="120" value="3" id="inp-T108" oninput="setDelay('T108',this.value)"/></div>
+    </div>
+
+    <div class="tc" style="--pc:var(--red)" id="tc-T109" onclick="hlTrain('T109')">
+      <div class="tc-head"><div class="tc-id">T109</div><span class="td-badge badge-p1">P1·High</span></div>
+      <div class="tc-name">58001 Akola Passenger</div>
+      <div class="tc-route"><b>BSL</b> → <b>PAC</b> · MEMU · 10C · PF-1</div>
+      <div class="tc-times"><div><span>ARR</span> 35</div><div><span>DEP</span> 45</div><div><span>BASE</span> 6 min</div></div>
+      <div class="delay-row"><label>Override delay (min)</label>
+        <input class="delay-inp" type="number" min="0" max="120" value="6" id="inp-T109" oninput="setDelay('T109',this.value)"/></div>
+    </div>
+
+    <div class="tc" style="--pc:var(--org)" id="tc-T110" onclick="hlTrain('T110')">
+      <div class="tc-head"><div class="tc-id">T110</div><span class="td-badge badge-p2">P2·Med</span></div>
+      <div class="tc-name">GOODS1 BSL Coal Rake</div>
+      <div class="tc-route"><b>PAC</b> → <b>BSL</b> · BOXN · 58C · PF-2</div>
+      <div class="tc-times"><div><span>ARR</span> 50</div><div><span>DEP</span> 60</div><div><span>BASE</span> 0 min</div></div>
+      <div class="delay-row"><label>Override delay (min)</label>
+        <input class="delay-inp" type="number" min="0" max="120" value="0" id="inp-T110" oninput="setDelay('T110',this.value)"/></div>
+    </div>
+
+    </div><!-- /train-cards -->
+  </div><!-- /sb-section -->
+
+  <!-- CSP + OR Panel -->
+  <div class="sb-section">
+    <div class="sec-lbl">CSP Constraints</div>
+    <div class="csp-list">
+      <div>📌 Min track headway: <b>5 min</b></div>
+      <div>📌 No platform overlap at same station</div>
+      <div>📌 Priority 1 (High) scheduled first</div>
+      <div>📌 Effective departure ≥ Effective arrival</div>
+      <div>📌 Single-track: CSN–MMR (one-way at a time)</div>
+    </div>
+    <div style="margin-top:1rem">
+      <div class="sec-lbl">OR Objective Function</div>
+      <div class="or-box">Min Z = Σ (delay<sub>i</sub> × w<sub>i</sub>)<br/><span style="color:var(--t3)">P1→3.0 · P2→2.0 · P3→1.0<br/>w = priority weight</span></div>
+    </div>
+  </div>
+
+  <!-- Quick Scenarios -->
+  <div class="sb-section">
+    <div class="sec-lbl">Quick Demo Scenarios</div>
+    <div class="demo-tip">💡 Load a preset scenario to demonstrate the rescheduling algorithm to your examiner.</div>
+    <button class="scenario-btn" onclick="loadScenario('cascade')">
+      <div class="sc-label">⚡ Cascade Delay</div>
+      <div class="sc-desc">Punjab Mail +20 min triggers 3 downstream conflicts</div>
+    </button>
+    <button class="scenario-btn" onclick="loadScenario('platform')">
+      <div class="sc-label">🏟 Platform Crunch — BSL Yard</div>
+      <div class="sc-desc">4 trains arrive at BSL within 5 min — platform overflow</div>
+    </button>
+    <button class="scenario-btn" onclick="loadScenario('peak')">
+      <div class="sc-label">📈 Peak Hour Congestion</div>
+      <div class="sc-desc">All trains delayed 5–12 min — high-load scenario</div>
+    </button>
+    <button class="scenario-btn" onclick="loadScenario('goods')">
+      <div class="sc-label">🚛 Goods Rake Blockage</div>
+      <div class="sc-desc">GOODS1 Coal Rake +30 min blocks PAC→BSL segment</div>
+    </button>
+  </div>
+
+</div><!-- /sidebar -->
+
+<!-- ══ MAIN ══ -->
+<div class="main">
+
+<div class="status-bar">
+  <div class="stat-chip"><div class="sv c-b">10</div><div class="sl">TRAINS</div></div>
+  <div class="stat-chip"><div class="sv" style="color:var(--cyan)">5</div><div class="sl">STATIONS</div></div>
+  <div class="stat-chip"><div class="sv c-r">32 min</div><div class="sl">DELAY BEFORE</div></div>
+  <div class="stat-chip"><div class="sv c-g" id="s-tda">–</div><div class="sl">DELAY AFTER</div></div>
+  <div class="stat-chip"><div class="sv c-y" id="s-wd">–</div><div class="sl">OBJ Z</div></div>
+  <div class="stat-chip"><div class="sv c-p" id="s-iters">–</div><div class="sl">ITERATIONS</div></div>
+  <div class="stat-chip"><div class="sv c-c" id="s-cf">–</div><div class="sl">CONFLICTS</div></div>
+</div>
+
+<div class="action-bar">
+  <button class="btn btn-primary" id="run-btn" onclick="runSim()">▶ Run Rescheduling</button>
+  <button class="btn btn-ghost" onclick="resetDelays()">↺ Reset Defaults</button>
+  <button class="btn btn-ghost" onclick="randomScenario()">⚡ Random Scenario</button>
+  <button class="btn btn-warn" onclick="clearAll()">✕ Clear All</button>
+  <div class="sep"></div>
+  <div class="run-st" id="run-st">Set delays → click Run Rescheduling</div>
+</div>
+
+<div class="content">
+
+<!-- KPI cards (static defaults, updated by live run) -->
+<div class="mgrid">
+  <div class="mcard"><div class="mcard-lbl">Total Delay Before</div><div class="mcard-val c-r" id="m-tdb">32 min</div><div class="mcard-sub">Sum across 10 trains</div></div>
+  <div class="mcard"><div class="mcard-lbl">Total Delay After</div><div class="mcard-val c-g" id="m-tda">–</div><div class="mcard-sub">After rescheduling</div></div>
+  <div class="mcard"><div class="mcard-lbl">Avg Delay After</div><div class="mcard-val c-b" id="m-avg">–</div><div class="mcard-sub">Per train average</div></div>
+  <div class="mcard"><div class="mcard-lbl">Objective Z</div><div class="mcard-val c-y" id="m-wd">–</div><div class="mcard-sub">Weighted delay score</div></div>
+  <div class="mcard"><div class="mcard-lbl">Track Conflicts</div><div class="mcard-val c-r" id="m-tc">–</div><div class="mcard-sub">Detected &amp; resolved</div></div>
+  <div class="mcard"><div class="mcard-lbl">Platform Conflicts</div><div class="mcard-val c-y" id="m-pc">–</div><div class="mcard-sub">Detected &amp; resolved</div></div>
+</div>
+
+<!-- Schedule table -->
+<div>
+  <div class="ts-head">
+    <div>
+      <div class="ts-title">Schedule View — Khandesh Region Trains</div>
+      <div class="ts-sub">Pre-loaded Bhusawal Division data · Use Live API panel below for dynamic rescheduling</div>
+    </div>
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('orig',this)">Original</div>
+      <div class="tab" onclick="switchTab('opt',this)">Optimised</div>
+      <div class="tab" onclick="switchTab('diff',this)">Diff View</div>
+    </div>
+  </div>
+
+  <div id="tab-orig" class="tab-panel active">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Train</th><th>Name</th><th>Origin</th><th>Dest</th><th>Eff.Arr</th><th>Eff.Dep</th><th>Delay</th><th>Priority</th><th>Platform</th><th>Rake</th></tr></thead>
+      <tbody>
+        <tr data-id="T101"><td class="td-mono">T101</td><td style="font-size:.75rem">11093 Mahanagari Exp</td><td>BSL</td><td>JL</td><td class="td-mono">0</td><td class="td-mono">10</td><td class="delay-zero td-mono">0 min</td><td><span class="td-badge badge-p3">P3·Low</span></td><td class="td-mono">1</td><td class="td-mono" style="color:var(--t3)">LHB</td></tr>
+        <tr data-id="T102"><td class="td-mono">T102</td><td style="font-size:.75rem">12137 Punjab Mail</td><td>MMR</td><td>BSL</td><td class="td-mono">15</td><td class="td-mono">25</td><td class="delay-cell td-mono">5 min</td><td><span class="td-badge badge-p1">P1·High</span></td><td class="td-mono">2</td><td class="td-mono" style="color:var(--t3)">LHB</td></tr>
+        <tr data-id="T103"><td class="td-mono">T103</td><td style="font-size:.75rem">17617 Tapovan Exp</td><td>JL</td><td>MMR</td><td class="td-mono">15</td><td class="td-mono">25</td><td class="delay-zero td-mono">0 min</td><td><span class="td-badge badge-p2">P2·Med</span></td><td class="td-mono">1</td><td class="td-mono" style="color:var(--t3)">ICF</td></tr>
+        <tr data-id="T104"><td class="td-mono">T104</td><td style="font-size:.75rem">22943 Pune–BSL Exp</td><td>CSN</td><td>BSL</td><td class="td-mono">30</td><td class="td-mono">40</td><td class="delay-cell td-mono">10 min</td><td><span class="td-badge badge-p3">P3·Low</span></td><td class="td-mono">2</td><td class="td-mono" style="color:var(--t3)">LHB</td></tr>
+        <tr data-id="T105"><td class="td-mono">T105</td><td style="font-size:.75rem">51015 BSL Passenger</td><td>BSL</td><td>PAC</td><td class="td-mono">25</td><td class="td-mono">35</td><td class="delay-zero td-mono">0 min</td><td><span class="td-badge badge-p2">P2·Med</span></td><td class="td-mono">1</td><td class="td-mono" style="color:var(--t3)">ICF</td></tr>
+        <tr data-id="T106"><td class="td-mono">T106</td><td style="font-size:.75rem">12109 Panchavati Exp</td><td>MMR</td><td>BSL</td><td class="td-mono">13</td><td class="td-mono">23</td><td class="delay-cell td-mono">8 min</td><td><span class="td-badge badge-p1">P1·High</span></td><td class="td-mono">1</td><td class="td-mono" style="color:var(--t3)">ICF</td></tr>
+        <tr data-id="T107"><td class="td-mono">T107</td><td style="font-size:.75rem">01411 BSL-Dhule MEMU</td><td>BSL</td><td>CSN</td><td class="td-mono">30</td><td class="td-mono">40</td><td class="delay-zero td-mono">0 min</td><td><span class="td-badge badge-p2">P2·Med</span></td><td class="td-mono">2</td><td class="td-mono" style="color:var(--t3)">MEMU</td></tr>
+        <tr data-id="T108"><td class="td-mono">T108</td><td style="font-size:.75rem">12533 Pushpak Exp</td><td>JL</td><td>MMR</td><td class="td-mono">43</td><td class="td-mono">53</td><td class="delay-cell td-mono">3 min</td><td><span class="td-badge badge-p3">P3·Low</span></td><td class="td-mono">3</td><td class="td-mono" style="color:var(--t3)">LHB</td></tr>
+        <tr data-id="T109"><td class="td-mono">T109</td><td style="font-size:.75rem">58001 Akola Passenger</td><td>BSL</td><td>PAC</td><td class="td-mono">41</td><td class="td-mono">51</td><td class="delay-cell td-mono">6 min</td><td><span class="td-badge badge-p1">P1·High</span></td><td class="td-mono">1</td><td class="td-mono" style="color:var(--t3)">MEMU</td></tr>
+        <tr data-id="T110"><td class="td-mono">T110</td><td style="font-size:.75rem">GOODS1 Coal Rake</td><td>PAC</td><td>BSL</td><td class="td-mono">50</td><td class="td-mono">60</td><td class="delay-zero td-mono">0 min</td><td><span class="td-badge badge-p2">P2·Med</span></td><td class="td-mono">2</td><td class="td-mono" style="color:var(--t3)">BOXN</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <div id="tab-opt" class="tab-panel">
+    <div style="padding:.6rem .8rem;background:rgba(34,197,94,.06);border:1px solid rgba(34,197,94,.18);border-radius:8px;font-size:.78rem;color:var(--grn);margin-bottom:.75rem">
+      ✓ Run the live simulation below (or click ▶ Run Rescheduling) to populate the optimised schedule with Flask backend results.
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Train</th><th>Name</th><th>Origin</th><th>Dest</th><th>Eff.Arr</th><th>Eff.Dep</th><th>Delay</th><th>Priority</th><th>Platform</th><th>Cause</th></tr></thead>
+      <tbody id="opt-tbody">
+        <tr><td colspan="10" style="text-align:center;color:var(--t3);padding:1.5rem">No data yet — run simulation to populate</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <div id="tab-diff" class="tab-panel">
+    <div style="font-size:.78rem;color:var(--t3);margin-bottom:.8rem">Rows highlighted in yellow had delays added by the rescheduler. Red = original delay. Green = optimised result.</div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Train</th><th>Name</th><th>Route</th><th>Delay Before</th><th>Delay After</th><th>Δ Change</th><th>Cause</th></tr></thead>
+      <tbody id="diff-tbody">
+        <tr><td colspan="7" style="text-align:center;color:var(--t3);padding:1.5rem">Run simulation to see comparison</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- Conflict display -->
+<div id="conflict-panel" style="display:none">
+  <div class="sec-divider">⚠ Detected Conflicts</div>
+  <div id="conflict-list"></div>
+</div>
+
+<!-- Static resolution log -->
+<div>
+  <div class="ts-head"><div class="ts-title">Resolution Log</div></div>
+  <div class="log-wrap" id="static-log">
+    <div class="log-item"><div class="log-dot"></div>System initialised — Khandesh Region (Bhusawal Division) dataset loaded.</div>
+    <div class="log-item"><div class="log-dot"></div>10 trains on 5 stations: BSL · JL · CSN · MMR · PAC</div>
+    <div class="log-item"><div class="log-dot warn"></div>Baseline delays: T102+5, T104+10, T106+8, T108+3, T109+6 detected.</div>
+    <div class="log-item"><div class="log-dot"></div>Awaiting custom delay input or Flask backend connection…</div>
+  </div>
+</div>
+
+<!-- ══ LIVE API PANEL ══ -->
+<div>
+  <div class="ts-head">
+    <div>
+      <div class="ts-title">🔴 Live Controller Panel — Flask Backend</div>
+      <div class="ts-sub">Connect to app_final.py → set custom delays → Run → see live rescheduling results with charts</div>
+    </div>
+  </div>
+  <div class="api-panel">
+    <div class="api-head">
+      <div class="api-head-title">API Control Panel — Khandesh Region</div>
+      <div class="status-row">
+        <div id="sdot"></div>
+        <span id="stxt" style="color:var(--t3)">Not connected</span>
+      </div>
+    </div>
+    <div class="api-body">
+      <div style="display:flex;gap:.75rem;align-items:flex-end;margin-bottom:1rem;flex-wrap:wrap">
+        <div class="input-group" style="flex:2;min-width:200px">
+          <label>Backend URL</label>
+          <input class="inp" id="api-url" value="http://localhost:5000" placeholder="http://localhost:5000"/>
+        </div>
+        <div style="display:flex;gap:.5rem">
+          <button class="btn btn-ghost" onclick="checkHealth()">Ping Server</button>
+          <button class="btn btn-primary" id="live-run-btn" onclick="runLive()">▶ Run Live Simulation</button>
+        </div>
+      </div>
+
+      <div style="margin-bottom:1rem">
+        <div style="font-size:.72rem;color:var(--t3);letter-spacing:.5px;margin-bottom:.6rem">
+          CUSTOM DELAY OVERRIDES — Khandesh trains — leave blank to use defaults
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.5rem">
+          <div class="input-group"><label>T101 · Mahanagari (def:0)</label><input class="inp live-inp" data-train="T101" type="number" min="0" placeholder="0"/></div>
+          <div class="input-group"><label>T102 · Punjab Mail (def:5)</label><input class="inp live-inp" data-train="T102" type="number" min="0" placeholder="5"/></div>
+          <div class="input-group"><label>T103 · Tapovan (def:0)</label><input class="inp live-inp" data-train="T103" type="number" min="0" placeholder="0"/></div>
+          <div class="input-group"><label>T104 · Pune–BSL (def:10)</label><input class="inp live-inp" data-train="T104" type="number" min="0" placeholder="10"/></div>
+          <div class="input-group"><label>T105 · BSL Passngr (def:0)</label><input class="inp live-inp" data-train="T105" type="number" min="0" placeholder="0"/></div>
+          <div class="input-group"><label>T106 · Panchavati (def:8)</label><input class="inp live-inp" data-train="T106" type="number" min="0" placeholder="8"/></div>
+          <div class="input-group"><label>T107 · Dhule MEMU (def:0)</label><input class="inp live-inp" data-train="T107" type="number" min="0" placeholder="0"/></div>
+          <div class="input-group"><label>T108 · Pushpak (def:3)</label><input class="inp live-inp" data-train="T108" type="number" min="0" placeholder="3"/></div>
+          <div class="input-group"><label>T109 · Akola Pass (def:6)</label><input class="inp live-inp" data-train="T109" type="number" min="0" placeholder="6"/></div>
+          <div class="input-group"><label>T110 · Coal Rake (def:0)</label><input class="inp live-inp" data-train="T110" type="number" min="0" placeholder="0"/></div>
+        </div>
+      </div>
+
+      <div id="api-out" class="api-out"></div>
+
+      <div id="live-results" style="display:none;margin-top:1rem">
+        <div class="sec-divider">Live Results from Backend</div>
+        <div class="live-cards" id="live-cards"></div>
+
+        <div style="margin-top:1rem">
+          <div class="sec-divider">Rescheduled Table — Khandesh Region</div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>ID</th><th>Name</th><th>Origin</th><th>Dest</th><th>Eff.Arr</th><th>Eff.Dep</th><th>Delay</th><th>Priority</th><th>PF</th><th>Cause</th></tr></thead>
+            <tbody id="live-tbody"></tbody>
+          </table></div>
+        </div>
+
+        <div style="margin-top:1rem">
+          <div class="sec-divider">Resolution Log</div>
+          <div class="log-wrap" id="live-log"></div>
+        </div>
+
+        <div style="margin-top:1rem" id="chart-section">
+          <div class="sec-divider">Generated Charts (from Flask backend)</div>
+          <div class="chart-grid" id="chart-grid"></div>
+          <div class="chart-full" id="chart-gantt" style="margin-top:1rem;display:none">
+            <h4>Gantt Chart — Original vs Optimised Schedule</h4>
+            <img id="gantt-img" src="" alt="Gantt chart"/>
+          </div>
+          <div class="chart-full" id="chart-network" style="margin-top:1rem;display:none">
+            <h4>Khandesh Railway Network — Station Graph</h4>
+            <img id="network-img" src="" alt="Network map"/>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="howto" style="margin-top:1rem">
+    <div class="howto-title">How to connect the Flask backend</div>
+    <div class="howto-step"><div class="hn">01</div><div class="ht">Install dependencies: <code>pip install flask flask-cors pandas numpy matplotlib networkx</code></div></div>
+    <div class="howto-step"><div class="hn">02</div><div class="ht">Run backend: <code>python app_final.py</code> → server starts at <code>http://localhost:5000</code></div></div>
+    <div class="howto-step"><div class="hn">03</div><div class="ht">Click <b>Ping Server</b> — status dot turns green. Enter custom delay values for any Khandesh train.</div></div>
+    <div class="howto-step"><div class="hn">04</div><div class="ht">Click <b>Run Live Simulation</b> → rescheduled table + 4 charts + resolution log appear instantly</div></div>
+    <div class="howto-step"><div class="hn">05</div><div class="ht">Try the <b>Quick Demo Scenarios</b> in the sidebar (Cascade Delay, Platform Crunch, Peak Hour) — great for demonstrations!</div></div>
+  </div>
+</div>
+
+</div><!-- /content -->
+</div><!-- /main -->
+</div><!-- /layout -->
+
+<div class="toast" id="toast"><span id="t-icon">✓</span><span id="t-msg"></span></div>
+
+<script>
+// ── Helpers ──────────────────────────────────────────────────
+function base(){ return document.getElementById('api-url').value.replace(/\/$/,''); }
+function setSt(s,m){
+  const d=document.getElementById('sdot'),t=document.getElementById('stxt');
+  d.className=s; t.textContent=m;
+  t.style.color=s==='ok'?'var(--grn)':s==='err'?'var(--red)':'var(--t3)';
+}
+function showOut(data){
+  const el=document.getElementById('api-out');
+  el.textContent=JSON.stringify(data,null,2); el.classList.add('show');
+}
+let toastT;
+function toast(icon,msg){
+  document.getElementById('t-icon').textContent=icon;
+  document.getElementById('t-msg').textContent=msg;
+  const t=document.getElementById('toast'); t.classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),3500);
+}
+function switchTab(id,el){
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active'); el.classList.add('active');
+}
+function hlTrain(id){
+  document.querySelectorAll('[data-id]').forEach(r=>r.style.background='');
+  document.querySelectorAll(`[data-id="${id}"]`).forEach(r=>r.style.background='rgba(79,142,247,.1)');
+  document.querySelectorAll('.tc').forEach(c=>c.classList.remove('selected'));
+  document.getElementById('tc-'+id)?.classList.add('selected');
+}
+
+// ── Sidebar interactions ──────────────────────────────────────
+const userDelays={};
+function setDelay(id,v){ userDelays[id]=v===''?null:Math.max(0,parseInt(v)||0); }
+const DEFAULTS={T101:0,T102:5,T103:0,T104:10,T105:0,T106:8,T107:0,T108:3,T109:6,T110:0};
+
+function resetDelays(){
+  Object.entries(DEFAULTS).forEach(([id,v])=>{
+    userDelays[id]=v;
+    const inp=document.getElementById('inp-'+id); if(inp) inp.value=v;
+    const li=document.querySelector(`.live-inp[data-train="${id}"]`); if(li) li.value=v||'';
+  }); toast('↺','Delays reset to Khandesh defaults');
+}
+function clearAll(){
+  Object.keys(DEFAULTS).forEach(id=>{
+    userDelays[id]=0;
+    const inp=document.getElementById('inp-'+id); if(inp) inp.value=0;
+    const li=document.querySelector(`.live-inp[data-train="${id}"]`); if(li) li.value='';
+  }); toast('✕','All delays cleared to 0');
+}
+function randomScenario(){
+  Object.keys(DEFAULTS).forEach(id=>{
+    const v=Math.floor(Math.random()*18);
+    userDelays[id]=v;
+    const inp=document.getElementById('inp-'+id); if(inp) inp.value=v;
+    const li=document.querySelector(`.live-inp[data-train="${id}"]`); if(li) li.value=v;
+  }); toast('⚡','Random scenario applied — click Run');
+}
+
+// ── Quick Demo Scenarios ──────────────────────────────────────
+const SCENARIOS={
+  cascade:  {T101:0,T102:20,T103:0,T104:5,T105:0,T106:8,T107:0,T108:3,T109:6,T110:0},
+  platform: {T101:0,T102:2, T103:0,T104:1,T105:3,T106:2,T107:0,T108:3,T109:6,T110:0},
+  peak:     {T101:5,T102:8, T103:7,T104:12,T105:6,T106:10,T107:5,T108:9,T109:7,T110:5},
+  goods:    {T101:0,T102:5, T103:0,T104:10,T105:0,T106:8,T107:0,T108:3,T109:6,T110:30},
+};
+function loadScenario(name){
+  const sc=SCENARIOS[name]; if(!sc) return;
+  Object.entries(sc).forEach(([id,v])=>{
+    userDelays[id]=v;
+    const inp=document.getElementById('inp-'+id); if(inp) inp.value=v;
+    const li=document.querySelector(`.live-inp[data-train="${id}"]`); if(li) li.value=v||'';
+  });
+  const labels={cascade:'Cascade Delay loaded',platform:'Platform Crunch loaded',peak:'Peak Hour loaded',goods:'Goods Blockage loaded'};
+  toast('📋',labels[name]+' — click Run');
+}
+
+// ── Client-side CSP simulation (offline mode) ─────────────────
+function clientSimulate(){
+  const delays={}; Object.keys(DEFAULTS).forEach(id=>{
+    const inp=document.getElementById('inp-'+id);
+    delays[id]=inp?parseInt(inp.value)||0:0;
+  });
+  const trains=[
+    {id:'T101',name:'11093 Mahanagari Exp', origin:'BSL',dest:'JL', arr:0, dep:10, delay:delays.T101, priority:3,platform:1,rake:'LHB'},
+    {id:'T102',name:'12137 Punjab Mail',    origin:'MMR',dest:'BSL',arr:10,dep:20, delay:delays.T102, priority:1,platform:2,rake:'LHB'},
+    {id:'T103',name:'17617 Tapovan Exp',    origin:'JL', dest:'MMR',arr:15,dep:25, delay:delays.T103, priority:2,platform:1,rake:'ICF'},
+    {id:'T104',name:'22943 Pune–BSL Exp',   origin:'CSN',dest:'BSL',arr:20,dep:30, delay:delays.T104, priority:3,platform:2,rake:'LHB'},
+    {id:'T105',name:'51015 BSL Passenger',  origin:'BSL',dest:'PAC',arr:25,dep:35, delay:delays.T105, priority:2,platform:1,rake:'ICF'},
+    {id:'T106',name:'12109 Panchavati Exp', origin:'MMR',dest:'BSL',arr:5, dep:15, delay:delays.T106, priority:1,platform:1,rake:'ICF'},
+    {id:'T107',name:'01411 BSL-Dhule MEMU', origin:'BSL',dest:'CSN',arr:30,dep:40, delay:delays.T107, priority:2,platform:2,rake:'MEMU'},
+    {id:'T108',name:'12533 Pushpak Exp',    origin:'JL', dest:'MMR',arr:40,dep:50, delay:delays.T108, priority:3,platform:3,rake:'LHB'},
+    {id:'T109',name:'58001 Akola Passngr',  origin:'BSL',dest:'PAC',arr:35,dep:45, delay:delays.T109, priority:1,platform:1,rake:'MEMU'},
+    {id:'T110',name:'GOODS1 Coal Rake',     origin:'PAC',dest:'BSL',arr:50,dep:60, delay:delays.T110, priority:2,platform:2,rake:'BOXN'},
+  ];
+  const pw={1:3,2:2,3:1};
+  trains.forEach(t=>{ t.eArr=t.arr+t.delay; t.eDep=t.dep+t.delay; t.cause='None'; });
+  const sorted=[...trains].sort((a,b)=>a.priority-b.priority||a.eArr-b.eArr);
+  const trackLast={}; const platLast={}; let log=[];
+  sorted.forEach(t=>{
+    const tk=t.origin+'_'+t.dest; const pk=t.origin+'_'+t.platform;
+    let added=0; let cause='None';
+    if(trackLast[tk]!==undefined && trackLast[tk]+5>t.eArr){added=Math.max(added,(trackLast[tk]+5)-t.eArr);cause='Track Conflict';}
+    if(platLast[pk]!==undefined && platLast[pk]+5>t.eArr){const ex=(platLast[pk]+5)-t.eArr;if(ex>added){added=ex;cause='Platform Unavailability';}}
+    if(added>0){ t.eArr+=added; t.eDep+=added; t.delay+=added; t.cause=cause;
+      log.push(`${t.id} delayed +${added}m at ${t.origin} — reason: ${cause}`); }
+    trackLast[tk]=t.eDep; platLast[pk]=t.eDep;
+  });
+  const tdB=Object.values(delays).reduce((a,b)=>a+b,0);
+  const tdA=sorted.reduce((a,t)=>a+t.delay,0);
+  const wdB=trains.reduce((a,t)=>a+t.delay*pw[t.priority],0);
+  const wdA=sorted.reduce((a,t)=>a+t.delay*pw[t.priority],0);
+  const pct=wdB>0?Math.round((wdB-wdA)/wdB*100):0;
+  if(!log.length) log=['Schedule converged on first pass — no additional iterations required.'];
+  return {trains:sorted,metrics:{total_delay_before:tdB,total_delay_after:tdA,avg_delay_after:(tdA/10).toFixed(1),weighted_delay_before:wdB,weighted_delay_after:wdA,improvement_pct:pct,iterations:0},log};
+}
+
+// ── Sidebar Run button (client-side CSP) ──────────────────────
+function runSim(){
+  const result=clientSimulate();
+  const m=result.metrics;
+  // Sync live inputs with sidebar values
+  Object.keys(DEFAULTS).forEach(id=>{
+    const v=document.getElementById('inp-'+id)?.value;
+    const li=document.querySelector(`.live-inp[data-train="${id}"]`); if(li&&v!==undefined) li.value=v;
+  });
+  // Update status bar
+  document.getElementById('s-tda').textContent=m.total_delay_after+' min';
+  document.getElementById('s-wd').textContent=m.weighted_delay_before+'→'+m.weighted_delay_after;
+  document.getElementById('s-iters').textContent=m.iterations;
+  document.getElementById('s-cf').textContent=result.trains.filter(t=>t.cause!=='None').length;
+  // Update metric cards
+  document.getElementById('m-tdb').textContent=m.total_delay_before+' min';
+  document.getElementById('m-tda').textContent=m.total_delay_after+' min';
+  document.getElementById('m-avg').textContent=m.avg_delay_after+' min';
+  document.getElementById('m-wd').textContent=m.weighted_delay_before+'→'+m.weighted_delay_after;
+  document.getElementById('m-tc').textContent=result.trains.filter(t=>t.cause==='Track Conflict').length;
+  document.getElementById('m-pc').textContent=result.trains.filter(t=>t.cause==='Platform Unavailability').length;
+  // Render opt tab
+  const pc={'1':'badge-p1','2':'badge-p2','3':'badge-p3'};
+  const cc={'Track Conflict':'badge-tc','Platform Unavailability':'badge-pu','None':'badge-ok'};
+  const cl={'Track Conflict':'Track','Platform Unavailability':'Platform','None':'None'};
+  document.getElementById('opt-tbody').innerHTML=result.trains.map(t=>`<tr data-id="${t.id}">
+    <td class="td-mono">${t.id}</td>
+    <td style="font-size:.75rem">${t.name}</td>
+    <td>${t.origin}</td><td>${t.dest}</td>
+    <td class="td-mono">${t.eArr}</td><td class="td-mono">${t.eDep}</td>
+    <td class="${t.delay>0?'delay-cell':'delay-zero'} td-mono">${t.delay} min</td>
+    <td><span class="td-badge ${pc[t.priority]}">${t.priority===1?'P1·High':t.priority===2?'P2·Med':'P3·Low'}</span></td>
+    <td class="td-mono">${t.platform}</td>
+    <td><span class="td-badge ${cc[t.cause]||'badge-ok'}">${cl[t.cause]||t.cause}</span></td>
+  </tr>`).join('');
+  // Diff tab
+  const origDelays=DEFAULTS;
+  document.getElementById('diff-tbody').innerHTML=result.trains.map(t=>{
+    const ob=DEFAULTS[t.id]||0; const oa=t.delay; const delta=oa-ob;
+    return `<tr data-id="${t.id}" style="${delta>0?'background:rgba(245,158,11,.05)':''}">
+      <td class="td-mono">${t.id}</td>
+      <td style="font-size:.75rem">${t.name}</td>
+      <td class="td-mono">${t.origin}→${t.dest}</td>
+      <td class="${ob>0?'delay-cell':'delay-zero'} td-mono">${ob} min</td>
+      <td class="${oa>0?'c-g':'delay-zero'} td-mono">${oa} min</td>
+      <td class="${delta>0?'delay-added':'delay-zero'} td-mono">${delta>0?'+':''}${delta} min</td>
+      <td><span class="td-badge ${cc[t.cause]||'badge-ok'}">${cl[t.cause]||'None'}</span></td>
+    </tr>`;
+  }).join('');
+  // Log
+  const logEl=document.getElementById('static-log');
+  logEl.innerHTML=result.log.map(l=>`<div class="log-item"><div class="log-dot ${l.includes('conflict')||l.includes('Conflict')?'warn':''}"></div>${l}</div>`).join('');
+  // Conflicts panel
+  const conflicts=result.trains.filter(t=>t.cause!=='None');
+  const cp=document.getElementById('conflict-panel');
+  const cl2=document.getElementById('conflict-list');
+  if(conflicts.length){
+    cl2.innerHTML=conflicts.map(t=>`<div class="conflict-row"><div class="cr-t">⚠ ${t.id} · ${t.name}</div><div class="cr-d">Reason: ${t.cause} at ${t.origin} PF-${t.platform} — added ${t.delay-DEFAULTS[t.id]}m extra delay</div></div>`).join('');
+    cp.style.display='block';
+  } else { cp.style.display='none'; }
+  switchTab('opt',document.querySelectorAll('.tab')[1]);
+  document.getElementById('run-st').textContent=`Done — Delay ${m.total_delay_before}→${m.total_delay_after} min · Improvement ${m.improvement_pct}%`;
+  toast('✓',`Optimised: ${m.total_delay_before}→${m.total_delay_after} min · ${m.improvement_pct}% improvement`);
+}
+
+// ── API ───────────────────────────────────────────────────────
+async function checkHealth(){
+  setSt('','Pinging…');
+  try{
+    const r=await fetch(base()+'/api/health',{signal:AbortSignal.timeout(4000)});
+    const d=await r.json(); setSt('ok','Connected — '+d.message); showOut(d); toast('✓','Flask server connected — Khandesh region ready');
+  }catch(e){ setSt('err','Failed — is app_final.py running?'); showOut({error:e.message}); toast('✗','Connection failed'); }
+}
+async function runLive(){
+  const btn=document.getElementById('live-run-btn');
+  btn.disabled=true; btn.innerHTML='<span class="spin"></span> Running…'; setSt('','Running simulation…');
+  const delays={};
+  document.querySelectorAll('.live-inp').forEach(i=>{ if(i.value!=='') delays[i.dataset.train]=parseInt(i.value); });
+  try{
+    const r=await fetch(base()+'/api/simulate',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({delays}), signal:AbortSignal.timeout(25000)
+    });
+    const d=await r.json(); setSt('ok','Simulation complete — Khandesh Region');
+    showOut({metrics:d.metrics, log:d.resolution_log, delay_causes:d.delay_causes});
+    const m=d.metrics;
+    document.getElementById('live-cards').innerHTML=`
+      <div class="mcard"><div class="mcard-lbl">Delay Before</div><div class="mcard-val c-r">${m.total_delay_before}<span style="font-size:.9rem;color:var(--t3)"> min</span></div></div>
+      <div class="mcard"><div class="mcard-lbl">Delay After</div><div class="mcard-val c-g">${m.total_delay_after}<span style="font-size:.9rem;color:var(--t3)"> min</span></div></div>
+      <div class="mcard"><div class="mcard-lbl">Avg Delay</div><div class="mcard-val c-b">${m.avg_delay_after}<span style="font-size:.9rem;color:var(--t3)"> min</span></div></div>
+      <div class="mcard"><div class="mcard-lbl">Obj Z</div><div class="mcard-val c-y">${m.weighted_delay_before}→${m.weighted_delay_after}</div></div>
+      <div class="mcard"><div class="mcard-lbl">Improvement</div><div class="mcard-val c-p">${m.improvement_pct}%</div></div>
+      <div class="mcard"><div class="mcard-lbl">Iterations</div><div class="mcard-val">${m.iterations}</div></div>`;
+    const pc={'1':'badge-p1','2':'badge-p2','3':'badge-p3'};
+    const cc={'Track Conflict':'badge-tc','Platform Unavailability':'badge-pu','None':'badge-ok'};
+    const cl={'Track Conflict':'Track','Platform Unavailability':'Platform','None':'None'};
+    const sched=d.schedule||d.optimised_schedule||[];
+    document.getElementById('live-tbody').innerHTML=sched.map(t=>`<tr data-id="${t.id||t.Train_ID}">
+      <td class="td-mono">${t.id||t.Train_ID}</td>
+      <td style="font-size:.74rem">${(t.name||t.Train_Name||'').split(/ (.+)/)[1]||t.name||''}</td>
+      <td>${t.origin||t.Origin}</td><td>${t.dest||t.Destination}</td>
+      <td class="td-mono">${t.effArr??t.Effective_Arrival}</td><td class="td-mono">${t.effDep??t.Effective_Departure}</td>
+      <td class="${(t.delay||t.Delay)>0?'delay-cell':'delay-zero'} td-mono">${t.delay??t.Delay} min</td>
+      <td><span class="td-badge ${pc[t.priority||t.Priority]||''}">${(t.priority||t.Priority)===1?'P1·High':(t.priority||t.Priority)===2?'P2·Med':'P3·Low'}</span></td>
+      <td class="td-mono">${t.platform||t.Platform}</td>
+      <td><span class="td-badge ${cc[t.cause||t.Delay_Cause]||'badge-ok'}">${cl[t.cause||t.Delay_Cause]||t.cause||t.Delay_Cause}</span></td>
+    </tr>`).join('');
+    document.getElementById('live-log').innerHTML=(d.resolution_log||[]).map(l=>`
+      <div class="log-item"><div class="log-dot ${l.toLowerCase().includes('conflict')?'warn':''}"></div>${l}</div>`).join('');
+    // Charts
+    if(d.charts){
+      const cg=document.getElementById('chart-grid'); cg.innerHTML='';
+      if(d.charts.delay_compare){ cg.innerHTML+=`<div class="chart-card"><h4>Delay Before vs After — Khandesh Trains</h4><img src="data:image/png;base64,${d.charts.delay_compare}" alt="Delay comparison"/></div>`; }
+      if(d.charts.priority){ cg.innerHTML+=`<div class="chart-card"><h4>Delay by Priority Class</h4><img src="data:image/png;base64,${d.charts.priority}" alt="Priority breakdown"/></div>`; }
+      if(d.charts.gantt){ document.getElementById('gantt-img').src='data:image/png;base64,'+d.charts.gantt; document.getElementById('chart-gantt').style.display='block'; }
+      if(d.charts.network){ document.getElementById('network-img').src='data:image/png;base64,'+d.charts.network; document.getElementById('chart-network').style.display='block'; }
+    }
+    document.getElementById('live-results').style.display='block';
+    toast('✓',`Live: ${m.total_delay_before}→${m.total_delay_after} min · ${m.improvement_pct}% · ${m.iterations} iter`);
+  }catch(e){ setSt('err',e.message); showOut({error:e.message,note:'Is app_final.py running? Try: python app_final.py'}); toast('✗','Error: '+e.message); }
+  btn.disabled=false; btn.innerHTML='▶ Run Live Simulation';
+}
+
+// ── Clock ────────────────────────────────────────────────────
+setInterval(()=>{document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-IN',{hour12:false,timeZone:'Asia/Kolkata'})},1000);
+</script>
+</body>
+</html>
